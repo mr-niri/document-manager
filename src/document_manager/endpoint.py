@@ -3,7 +3,7 @@ from http import HTTPStatus
 from pydantic import BaseModel
 from starlette.responses import Response
 from document_manager.LLM.open_router import OpenRouter
-from document_manager.models import Document, ChatRequest
+from document_manager.models import Document, DocumentCreate, ChatRequest
 from document_manager import repository
 import json
 import sqlite3
@@ -51,9 +51,32 @@ def chat_info():
     )
 
 
-@router.post("/document")
+@router.get("/documents")
+def list_documents(
+    db: sqlite3.Connection = Depends(get_db),
+) -> list[Document]:
+    return repository.get_document(db, None)
+
+
+@router.post("/documents")
 def add_document(
-    body: Document,
+    body: DocumentCreate,
     db: sqlite3.Connection = Depends(get_db),
 ) -> Document:
     return repository.add_document(db, body)
+
+
+@router.get("/documents/{document_id}")
+def get_document(
+    document_id: str,
+    db: sqlite3.Connection = Depends(get_db),
+) -> Document:
+    return repository.get_document(db, document_id)
+
+
+@router.delete("/documents/{document_id}")
+def delete_document(
+    document_id: str,
+    db: sqlite3.Connection = Depends(get_db),
+) -> Document:
+    return repository.delete_document(db, document_id)
