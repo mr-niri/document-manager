@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from starlette.responses import FileResponse
 from document_manager.router import router as main_router
 from document_manager.LLM.open_router import OpenRouter
+from document_manager.db import get_connection, init_db
 
 load_dotenv()
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
@@ -29,8 +30,11 @@ if not OPENROUTER_API_KEY:
     raise ValueError("There is no API key for OpenRouter.")
 
 ai = OpenRouter(api_key=OPENROUTER_API_KEY, system_prompt=system_prompt)
+db = get_connection()
+init_db(db)
 
 app.state.ai = ai
+app.state.db = db
 app.include_router(main_router)
 
 

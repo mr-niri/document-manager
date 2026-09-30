@@ -3,15 +3,12 @@ from http import HTTPStatus
 from pydantic import BaseModel
 from starlette.responses import Response
 from document_manager.LLM.open_router import OpenRouter
+from document_manager.models import Document
+from document_manager import repository
 import json
+import sqlite3
 
 router = APIRouter()
-
-
-class Document(BaseModel):
-    name: str
-    id: str
-    context: str
 
 
 class ChatRequest(BaseModel):
@@ -21,6 +18,10 @@ class ChatRequest(BaseModel):
 
 def get_ai(request: Request) -> OpenRouter:
     return request.app.state.ai
+
+
+def get_db(request: Request) -> sqlite3.Connection:
+    return request.app.state.db
 
 
 def _update_history(previous: str | None, prompt: str, reply: str) -> str:
@@ -45,6 +46,7 @@ def chat(
         media_type="application/json",
     )
 
+
 @router.get("/chat")
 def chat_info():
     return Response(
@@ -53,8 +55,10 @@ def chat_info():
         media_type="application/json",
     )
 
-@router.post('/document')
+
+@router.post("/document")
 def add_document(
-    request:Document
-) -> Response:
-    return request
+    body: Document,
+    db: sqlite3.Connection = Depends(get_db),
+) -> Document:
+    return repository.add_document(db, body)
