@@ -3,17 +3,12 @@ from http import HTTPStatus
 from pydantic import BaseModel
 from starlette.responses import Response
 from document_manager.LLM.open_router import OpenRouter
-from document_manager.models import Document
+from document_manager.models import Document, ChatRequest
 from document_manager import repository
 import json
 import sqlite3
 
 router = APIRouter()
-
-
-class ChatRequest(BaseModel):
-    prompt: str
-    history: str | None = None
 
 
 def get_ai(request: Request) -> OpenRouter:
