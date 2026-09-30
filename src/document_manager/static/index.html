@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Document Manager Chat</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a222c;
+      --border: #2a3544;
+      --text: #e8eef4;
+      --muted: #8b9aab;
+      --accent: #3d9cf0;
+      --user: #243044;
+      --bot: #1e2a24;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(ellipse at top, #1a2838 0%, var(--bg) 55%);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 20, 25, 0.85);
+      backdrop-filter: blur(8px);
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+
+    header p {
+      margin: 0.25rem 0 0;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      max-width: 720px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .msg {
+      max-width: 85%;
+      padding: 0.75rem 1rem;
+      border-radius: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border: 1px solid var(--border);
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: var(--user);
+    }
+
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--bot);
+    }
+
+    .msg.error {
+      align-self: center;
+      background: #3a1f1f;
+      border-color: #6b3030;
+      color: #ffb4b4;
+      font-size: 0.9rem;
+    }
+
+    .msg.typing {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    form {
+      display: flex;
+      gap: 0.5rem;
+      padding: 1rem 1.25rem;
+      border-top: 1px solid var(--border);
+      background: var(--panel);
+      max-width: 720px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 0.75rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      padding: 0.75rem 1.25rem;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Document Manager</h1>
+    <p>Chat with your documents</p>
+  </header>
+
+  <div id="messages"></div>
+
+  <form id="chat-form">
+    <input type="text" id="prompt" placeholder="Type a message…" autocomplete="off" required />
+    <button type="submit" id="send">Send</button>
+  </form>
+
+  <script>
+    let history = null;
+    const messagesEl = document.getElementById("messages");
+    const form = document.getElementById("chat-form");
+    const promptInput = document.getElementById("prompt");
+    const sendBtn = document.getElementById("send");
+
+    function addMessage(text, role) {
+      const el = document.createElement("div");
+      el.className = `msg ${role}`;
+      el.textContent = text;
+      messagesEl.appendChild(el);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return el;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const prompt = promptInput.value.trim();
+      if (!prompt) return;
+
+      addMessage(prompt, "user");
+      promptInput.value = "";
+      sendBtn.disabled = true;
+      const typing = addMessage("Thinking…", "bot typing");
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, history }),
+        });
+
+        const data = await res.json();
+        typing.remove();
+
+        if (!res.ok) {
+          addMessage(data.detail || "Request failed", "error");
+          return;
+        }
+
+        history = data.history;
+        addMessage(data.message, "bot");
+      } catch (err) {
+        typing.remove();
+        addMessage(String(err), "error");
+      } finally {
+        sendBtn.disabled = false;
+        promptInput.focus();
+      }
+    });
+  </script>
+</body>
+</html>

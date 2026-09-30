@@ -1,0 +1,23 @@
+[project]
+name = "document-manager"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Ali Dehghan", email = "mr.niri3@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.142.0",
+    "google-generativeai>=0.8.6",
+    "python-dotenv>=1.2.3",
+    "starlette",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[project.scripts]
+document-manager = "document_manager:main"
+
+[build-system]
+requires = ["uv_build>=0.12.10,<0.13.0"]
+build-backend = "uv_build"

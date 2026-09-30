@@ -1,0 +1,39 @@
+from dotenv import load_dotenv
+import os
+from pathlib import Path
+from fastapi import FastAPI
+from starlette.responses import FileResponse
+from document_manager.router import router as main_router
+from document_manager.LLM.open_router import OpenRouter
+
+load_dotenv()
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+print("worked/")
+app = FastAPI()
+
+
+def load_system_prompt():
+    try:
+        with open("src/document_manager/prompts/system_prompt.md", "r") as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
+system_prompt = load_system_prompt()
+
+if not OPENROUTER_API_KEY:
+    raise ValueError("There is no API key for OpenRouter.")
+
+ai = OpenRouter(api_key=OPENROUTER_API_KEY, system_prompt=system_prompt)
+
+app.state.ai = ai
+app.include_router(main_router)
+
+
+@app.get("/")
+def index():
+    return FileResponse(STATIC_DIR / "index.html")
