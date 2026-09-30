@@ -8,7 +8,7 @@ import json
 router = APIRouter()
 
 
-class Documents(BaseModel):
+class Document(BaseModel):
     name: str
     id: str
     context: str
@@ -45,7 +45,6 @@ def chat(
         media_type="application/json",
     )
 
-
 @router.get("/chat")
 def chat_info():
     return Response(
@@ -53,3 +52,9 @@ def chat_info():
         status_code=HTTPStatus.OK,
         media_type="application/json",
     )
+
+@router.post('/document')
+def add_document(
+    request:Document
+) -> Response:
+    return request
