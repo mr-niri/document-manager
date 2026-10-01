@@ -1,21 +1,26 @@
 import json
 import urllib.request
 from .base_llm import AIPlatform
+from openai import OpenAI
 
-OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
-DEFAULT_MODEL = "openai/gpt-4o-mini"
+# stream = openai.chat.completions.create(model=MODEL_GPT, messages=messages,stream=True)
 
-
-class OpenRouter(AIPlatform):
+class OpenRouter():
     def __init__(
         self,
         api_key: str,
         system_prompt: str = None,
-        model: str = DEFAULT_MODEL,
+        model: str=None,
+        base_url:str=None,
     ):
         self.api_key = api_key
         self.system_prompt = system_prompt
         self.model = model
+        self.base_url=base_url
+
+        self.openai = OpenAI(api_key=api_key,base_url=base_url)
+
+        
 
     def chat(self, prompt, history):
         messages = []
@@ -27,24 +32,7 @@ class OpenRouter(AIPlatform):
             user_content = f"{history}\n\n{prompt}"
         messages.append({"role": "user", "content": user_content})
 
-        payload = json.dumps(
-            {
-                "model": self.model,
-                "messages": messages,
-            }
-        ).encode("utf-8")
+        response=self.openai.chat.completions.create(model=self.model,messages=messages)
 
-        request = urllib.request.Request(
-            OPENROUTER_URL,
-            data=payload,
-            headers={
-                "Authorization": f"Bearer {self.api_key}",
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
 
-        with urllib.request.urlopen(request) as response:
-            data = json.loads(response.read().decode("utf-8"))
-
-        return data["choices"][0]["message"]["content"]
+        return response.choices[0].message.content

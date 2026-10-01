@@ -8,7 +8,10 @@ from document_manager.LLM.open_router import OpenRouter
 from document_manager.db import get_connection, init_db
 
 load_dotenv()
+
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
+OPENROUTER_BASE_URL = os.getenv("OPENROUTER_URL", "https://openrouter.ai/api/v1")
+DEFAULT_MODEL = os.getenv("DEFAULT_MODEL")
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -29,7 +32,13 @@ system_prompt = load_system_prompt()
 if not OPENROUTER_API_KEY:
     raise ValueError("There is no API key for OpenRouter.")
 
-ai = OpenRouter(api_key=OPENROUTER_API_KEY, system_prompt=system_prompt)
+ai = OpenRouter(
+    api_key=OPENROUTER_API_KEY,
+    system_prompt=system_prompt,
+    base_url=OPENROUTER_BASE_URL,
+    model=DEFAULT_MODEL,
+)
+
 db = get_connection()
 init_db(db)
 
