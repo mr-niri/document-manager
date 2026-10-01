@@ -5,6 +5,7 @@ from starlette.responses import Response
 from document_manager.LLM.open_router import OpenRouter
 from document_manager.models import Document, DocumentCreate, ChatRequest
 from document_manager import repository
+from document_manager.rag.ingest import process_document
 import json
 import sqlite3
 
@@ -50,13 +51,11 @@ def chat_info():
         media_type="application/json",
     )
 
-
 @router.get("/documents")
 def list_documents(
     db: sqlite3.Connection = Depends(get_db),
 ) -> list[Document]:
     return repository.get_document(db, None)
-
 
 @router.post("/documents")
 def add_document(
@@ -65,7 +64,6 @@ def add_document(
 ) -> Document:
     return repository.add_document(db, body)
 
-
 @router.get("/documents/{document_id}")
 def get_document(
     document_id: str,
@@ -73,10 +71,19 @@ def get_document(
 ) -> Document:
     return repository.get_document(db, document_id)
 
-
 @router.delete("/documents/{document_id}")
 def delete_document(
     document_id: str,
     db: sqlite3.Connection = Depends(get_db),
 ) -> Document:
     return repository.delete_document(db, document_id)
+
+@router.post("/rag/create-chunk")
+def create_chunk(db: sqlite3.Connection = Depends(get_db)):
+    documents = repository.get_document(db, None)
+    counts = process_document(documents)
+    return Response(
+        content=json.dumps({"message": counts}),
+        status_code=HTTPStatus.OK,
+        media_type="application/json",
+    )
