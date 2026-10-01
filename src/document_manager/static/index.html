@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Document Manager Chat</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --bg: #0f1419;
@@ -21,7 +22,8 @@
 
     body {
       margin: 0;
-      min-height: 100vh;
+      height: 100vh;
+      overflow: hidden;
       font-family: "Segoe UI", system-ui, sans-serif;
       background: radial-gradient(ellipse at top, #1a2838 0%, var(--bg) 55%);
       color: var(--text);
@@ -54,6 +56,72 @@
       flex: 1;
       display: flex;
       min-height: 0;
+    }
+
+    .vector-pane {
+      width: 360px;
+      flex-shrink: 0;
+      border-right: 1px solid var(--border);
+      background: var(--panel);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .vector-pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 1rem 1.1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .vector-pane-header h2 {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .vector-pane-actions {
+      display: flex;
+      gap: 0.4rem;
+      flex-shrink: 0;
+    }
+
+    .vector-pane-header button {
+      padding: 0.35rem 0.7rem;
+      font-size: 0.8rem;
+    }
+
+    .vector-meta {
+      padding: 0.65rem 1.1rem 0;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .vector-chart-wrap {
+      flex: 1;
+      min-height: 220px;
+      padding: 0.75rem 1rem 1rem;
+      position: relative;
+    }
+
+    .vector-empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      padding: 1rem;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .vector-empty[hidden] {
+      display: none;
     }
 
     .chat-pane {
@@ -178,6 +246,7 @@
       display: flex;
       flex-direction: column;
       min-height: 0;
+      overflow: hidden;
     }
 
     .docs-pane h2 {
@@ -186,10 +255,12 @@
       font-size: 0.95rem;
       font-weight: 600;
       border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
     }
 
     #doc-list {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
       padding: 0.75rem;
       display: flex;
@@ -254,6 +325,7 @@
       display: flex;
       flex-direction: column;
       gap: 0.5rem;
+      flex-shrink: 0;
     }
 
     #doc-form label {
@@ -266,9 +338,22 @@
       width: 100%;
     }
 
+    @media (max-width: 1100px) {
+      .vector-pane {
+        width: 280px;
+      }
+    }
+
     @media (max-width: 800px) {
       .layout {
         flex-direction: column;
+      }
+
+      .vector-pane {
+        width: 100%;
+        max-height: 36vh;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
       }
 
       .docs-pane {
@@ -287,6 +372,21 @@
   </header>
 
   <div class="layout">
+    <aside class="vector-pane">
+      <div class="vector-pane-header">
+        <h2>Vector map</h2>
+        <div class="vector-pane-actions">
+          <button type="button" id="vector-rechunk">Re-chunk</button>
+          <button type="button" id="vector-refresh">Refresh</button>
+        </div>
+      </div>
+      <div id="vector-meta" class="vector-meta">Loading…</div>
+      <div class="vector-chart-wrap">
+        <canvas id="vector-chart"></canvas>
+        <div id="vector-empty" class="vector-empty">No vectors yet</div>
+      </div>
+    </aside>
+
     <div class="chat-pane">
       <div id="messages"></div>
       <form id="chat-form">
@@ -313,6 +413,7 @@
 
   <script>
     let history = null;
+    let vectorChart = null;
     const messagesEl = document.getElementById("messages");
     const form = document.getElementById("chat-form");
     const promptInput = document.getElementById("prompt");
@@ -324,6 +425,26 @@
     const docContextInput = document.getElementById("doc-context");
     const docAddBtn = document.getElementById("doc-add");
     const docStatusEl = document.getElementById("doc-status");
+
+    const vectorMetaEl = document.getElementById("vector-meta");
+    const vectorEmptyEl = document.getElementById("vector-empty");
+    const vectorRefreshBtn = document.getElementById("vector-refresh");
+    const vectorRechunkBtn = document.getElementById("vector-rechunk");
+    const vectorCanvas = document.getElementById("vector-chart");
+
+    const palette = [
+      "#3d9cf0", "#5ecf9a", "#f0b429", "#e35d5d", "#b388ff",
+      "#4dd0e1", "#ff8a65", "#81c784", "#f06292", "#90a4ae",
+    ];
+
+    function colorForLabel(label) {
+      let hash = 0;
+      for (let i = 0; i < label.length; i++) {
+        hash = ((hash << 5) - hash) + label.charCodeAt(i);
+        hash |= 0;
+      }
+      return palette[Math.abs(hash) % palette.length];
+    }
 
     function addMessage(text, role) {
       const el = document.createElement("div");
@@ -343,6 +464,127 @@
       docStatusEl.hidden = false;
       docStatusEl.textContent = text;
       docStatusEl.className = isError ? "docs-status error" : "docs-status";
+    }
+
+    function ensureVectorChart() {
+      if (vectorChart) return vectorChart;
+      vectorChart = new Chart(vectorCanvas, {
+        type: "scatter",
+        data: { datasets: [] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              display: true,
+              position: "bottom",
+              labels: {
+                color: "#8b9aab",
+                boxWidth: 10,
+                padding: 12,
+                font: { size: 11 },
+              },
+            },
+            tooltip: {
+              callbacks: {
+                title(items) {
+                  const point = items[0]?.raw;
+                  return point?.category || point?.label || "Chunk";
+                },
+                label(item) {
+                  const point = item.raw;
+                  const lines = [
+                    `(${point.x.toFixed(2)}, ${point.y.toFixed(2)})`,
+                  ];
+                  if (point.preview) lines.push(point.preview);
+                  return lines;
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              title: { display: true, text: "PC1", color: "#8b9aab" },
+              ticks: { color: "#8b9aab" },
+              grid: { color: "rgba(42, 53, 68, 0.8)" },
+            },
+            y: {
+              title: { display: true, text: "PC2", color: "#8b9aab" },
+              ticks: { color: "#8b9aab" },
+              grid: { color: "rgba(42, 53, 68, 0.8)" },
+            },
+          },
+        },
+      });
+      return vectorChart;
+    }
+
+    function groupPointsByCategory(points) {
+      const groups = new Map();
+      for (const p of points) {
+        const category = p.category || p.label || "Unknown";
+        if (!groups.has(category)) groups.set(category, []);
+        groups.get(category).push({
+          x: p.x,
+          y: p.y,
+          category,
+          label: p.label,
+          preview: p.preview,
+        });
+      }
+      return groups;
+    }
+
+    function renderVectors(payload) {
+      const points = payload.points || [];
+      const chart = ensureVectorChart();
+      const groups = groupPointsByCategory(points);
+
+      chart.data.datasets = [...groups.entries()].map(([category, data]) => {
+        const color = colorForLabel(category);
+        return {
+          label: category,
+          data,
+          pointRadius: 6,
+          pointHoverRadius: 8,
+          backgroundColor: color,
+          borderColor: "#0f1419",
+          borderWidth: 1,
+        };
+      });
+
+      chart.update();
+
+      vectorEmptyEl.hidden = points.length > 0;
+      if (!points.length) {
+        vectorMetaEl.textContent = "No vectors in the store yet";
+        return;
+      }
+      const categories = groups.size;
+      vectorMetaEl.textContent =
+        `${payload.count} points · ${categories} categor${categories === 1 ? "y" : "ies"} · ${payload.dimensions}D → 2D (PCA)`;
+    }
+
+    async function loadVectors() {
+      vectorRefreshBtn.disabled = true;
+      vectorMetaEl.textContent = "Loading…";
+      try {
+        const res = await fetch("/api/rag/vectors");
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          vectorEmptyEl.hidden = false;
+          vectorEmptyEl.textContent = data.detail || "Failed to load vectors";
+          vectorMetaEl.textContent = "Unavailable";
+          return;
+        }
+        renderVectors(data);
+      } catch (err) {
+        vectorEmptyEl.hidden = false;
+        vectorEmptyEl.textContent = String(err);
+        vectorMetaEl.textContent = "Unavailable";
+      } finally {
+        vectorRefreshBtn.disabled = false;
+      }
     }
 
     function renderDocuments(docs) {
@@ -420,6 +662,34 @@
       }
     }
 
+    async function rechunkDocuments() {
+      vectorRechunkBtn.disabled = true;
+      vectorRefreshBtn.disabled = true;
+      vectorMetaEl.textContent = "Re-chunking documents…";
+      try {
+        const res = await fetch("/api/rag/create-chunk", { method: "POST" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          vectorMetaEl.textContent = data.detail || "Re-chunk failed";
+          return;
+        }
+        const counts = data.message;
+        const summary = typeof counts === "object" && counts !== null
+          ? Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join(" · ")
+          : String(counts ?? "done");
+        vectorMetaEl.textContent = `Re-chunked · ${summary}`;
+        await loadVectors();
+      } catch (err) {
+        vectorMetaEl.textContent = String(err);
+      } finally {
+        vectorRechunkBtn.disabled = false;
+        vectorRefreshBtn.disabled = false;
+      }
+    }
+
+    vectorRefreshBtn.addEventListener("click", loadVectors);
+    vectorRechunkBtn.addEventListener("click", rechunkDocuments);
+
     docForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = docNameInput.value.trim();
@@ -486,6 +756,7 @@
     });
 
     loadDocuments();
+    loadVectors();
   </script>
 </body>
 </html>

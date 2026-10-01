@@ -13,3 +13,4 @@ wheels/
 # SQLite
 *.db
 src/document_manager/data/
+vector_db

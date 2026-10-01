@@ -6,6 +6,7 @@ from document_manager.LLM.open_router import OpenRouter
 from document_manager.models import Document, DocumentCreate, ChatRequest
 from document_manager import repository
 from document_manager.rag.ingest import process_document
+from document_manager.rag.vectors import get_vector_points
 import json
 import sqlite3
 
@@ -84,6 +85,15 @@ def create_chunk(db: sqlite3.Connection = Depends(get_db)):
     counts = process_document(documents)
     return Response(
         content=json.dumps({"message": counts}),
+        status_code=HTTPStatus.OK,
+        media_type="application/json",
+    )
+
+
+@router.get("/rag/vectors")
+def list_vectors():
+    return Response(
+        content=json.dumps(get_vector_points()),
         status_code=HTTPStatus.OK,
         media_type="application/json",
     )
