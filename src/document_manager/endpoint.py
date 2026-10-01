@@ -37,7 +37,7 @@ def chat(
     ai: OpenRouter = Depends(get_ai),
 ) -> Response:
     context=fetch_context(request.prompt)
-    reply = ai.chat(prompt=f"{request.prompt} \n\n {context}", history=request.history)
+    reply = ai.chat(prompt=f"{request.prompt} \n\n {context}", history=request.history,is_stream=True)
     history = _update_history(request.history, request.prompt, reply)
     return Response(
         content=json.dumps({"message": reply, "history": history}),
