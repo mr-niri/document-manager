@@ -7,6 +7,7 @@ from document_manager.models import Document, DocumentCreate, ChatRequest
 from document_manager import repository
 from document_manager.rag.ingest import process_document
 from document_manager.rag.vectors import get_vector_points
+from document_manager.rag.retriever import fetch_context
 import json
 import sqlite3
 
@@ -35,7 +36,8 @@ def chat(
     request: ChatRequest,
     ai: OpenRouter = Depends(get_ai),
 ) -> Response:
-    reply = ai.chat(prompt=request.prompt, history=request.history)
+    context=fetch_context(request.prompt)
+    reply = ai.chat(prompt=f"{request.prompt} \n\n {context}", history=request.history)
     history = _update_history(request.history, request.prompt, reply)
     return Response(
         content=json.dumps({"message": reply, "history": history}),
