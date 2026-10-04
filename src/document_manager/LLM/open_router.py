@@ -41,6 +41,7 @@ class OpenRouter():
 
     def chat(self, prompt, history:ChatMessage, is_stream=False):
         formatted_context=chunk_for_context(fetch_context(prompt))
+        print(formatted_context)
 
         messages = []
         if self.system_prompt:

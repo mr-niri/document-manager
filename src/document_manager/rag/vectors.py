@@ -16,23 +16,26 @@ embeddings = OpenAIEmbeddings(
 )
 
 
-def _project_to_2d(vectors: list[list[float]]) -> list[list[float]]:
+def _project_pca(vectors: list[list[float]], n_components: int = 3) -> list[list[float]]:
     if not vectors:
         return []
     X = np.asarray(vectors, dtype=float)
     if X.ndim != 2 or X.shape[0] == 0:
         return []
+    n_components = max(1, n_components)
     if X.shape[0] == 1:
-        return [[0.0, 0.0]]
+        return [[0.0] * n_components]
     X = X - X.mean(axis=0)
     # If all vectors are identical, SVD can fail on zero matrix.
     if np.allclose(X, 0):
-        return [[0.0, 0.0] for _ in range(X.shape[0])]
+        return [[0.0] * n_components for _ in range(X.shape[0])]
     _, _, Vt = np.linalg.svd(X, full_matrices=False)
-    components = Vt[: min(2, Vt.shape[0])].T
+    k = min(n_components, Vt.shape[0], X.shape[1])
+    components = Vt[:k].T
     coords = X @ components
-    if coords.shape[1] == 1:
-        coords = np.column_stack([coords[:, 0], np.zeros(coords.shape[0])])
+    if coords.shape[1] < n_components:
+        pad = np.zeros((coords.shape[0], n_components - coords.shape[1]))
+        coords = np.column_stack([coords, pad])
     return coords.tolist()
 
 
@@ -77,9 +80,10 @@ def get_vector_points() -> dict:
         return {"points": [], "count": 0, "dimensions": 0}
 
     vectors = [list(map(float, row)) for row in raw_embeddings]
-    coords = _project_to_2d(vectors)
+    coords = _project_pca(vectors, n_components=3)
     points = []
-    for i, (x, y) in enumerate(coords):
+    for i, row in enumerate(coords):
+        x, y, z = row[0], row[1], row[2]
         meta = metadatas[i] if i < len(metadatas) else {}
         meta = meta or {}
         text = documents[i] if i < len(documents) else ""
@@ -90,6 +94,7 @@ def get_vector_points() -> dict:
                 "id": ids[i] if i < len(ids) else str(i),
                 "x": float(x),
                 "y": float(y),
+                "z": float(z),
                 "category": category,
                 "label": category,
                 "document_id": meta.get("document_id"),

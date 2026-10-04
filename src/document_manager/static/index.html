@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Document Manager Chat</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.3/plotly.min.js"></script>
   <style>
     :root {
       --bg: #0f1419;
@@ -94,6 +95,12 @@
       font-size: 0.8rem;
     }
 
+    .vector-pane-header button.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
     .vector-meta {
       padding: 0.65rem 1.1rem 0;
       color: var(--muted);
@@ -105,6 +112,16 @@
       min-height: 220px;
       padding: 0.75rem 1rem 1rem;
       position: relative;
+    }
+
+    #vector-chart-3d {
+      width: 100%;
+      height: 100%;
+    }
+
+    #vector-chart-3d[hidden],
+    #vector-chart[hidden] {
+      display: none !important;
     }
 
     .vector-empty {
@@ -561,6 +578,7 @@
       <div class="vector-pane-header">
         <h2>Vector map</h2>
         <div class="vector-pane-actions">
+          <button type="button" id="vector-dim-toggle" class="secondary" title="Switch to 3D chart">3D</button>
           <button type="button" id="vector-rechunk">Re-chunk</button>
           <button type="button" id="vector-refresh">Refresh</button>
         </div>
@@ -568,6 +586,7 @@
       <div id="vector-meta" class="vector-meta">Loading…</div>
       <div class="vector-chart-wrap">
         <canvas id="vector-chart"></canvas>
+        <div id="vector-chart-3d" hidden></div>
         <div id="vector-empty" class="vector-empty">No vectors yet</div>
       </div>
     </aside>
@@ -620,6 +639,8 @@
   <script>
     let currentSession = null;
     let vectorChart = null;
+    let vectorMode3d = false;
+    let lastVectorPayload = null;
 
     const sessionsPane = document.getElementById("sessions-pane");
     const chatPane = document.getElementById("chat-pane");
@@ -648,7 +669,9 @@
     const vectorEmptyEl = document.getElementById("vector-empty");
     const vectorRefreshBtn = document.getElementById("vector-refresh");
     const vectorRechunkBtn = document.getElementById("vector-rechunk");
+    const vectorDimToggleBtn = document.getElementById("vector-dim-toggle");
     const vectorCanvas = document.getElementById("vector-chart");
+    const vectorChart3dEl = document.getElementById("vector-chart-3d");
 
     const palette = [
   "#FF5733",
@@ -950,6 +973,7 @@
         groups.get(category).push({
           x: p.x,
           y: p.y,
+          z: p.z ?? 0,
           category,
           label: p.label,
           preview: p.preview,
@@ -958,11 +982,16 @@
       return groups;
     }
 
-    function renderVectors(payload) {
-      const points = payload.points || [];
-      const chart = ensureVectorChart();
-      const groups = groupPointsByCategory(points);
+    function syncVectorChartVisibility() {
+      vectorCanvas.hidden = vectorMode3d;
+      vectorChart3dEl.hidden = !vectorMode3d;
+      vectorDimToggleBtn.textContent = vectorMode3d ? "2D" : "3D";
+      vectorDimToggleBtn.classList.toggle("active", vectorMode3d);
+      vectorDimToggleBtn.title = vectorMode3d ? "Switch to 2D chart" : "Switch to 3D chart";
+    }
 
+    function renderVectors2d(points, groups) {
+      const chart = ensureVectorChart();
       chart.data.datasets = [...groups.entries()].map(([category, data]) => {
         const color = colorForLabel(category);
         return {
@@ -975,17 +1004,115 @@
           borderWidth: 1,
         };
       });
-
       chart.update();
+    }
+
+    function renderVectors3d(points, groups) {
+      const traces = [...groups.entries()].map(([category, data]) => {
+        const color = colorForLabel(category);
+        return {
+          type: "scatter3d",
+          mode: "markers",
+          name: category,
+          x: data.map((p) => p.x),
+          y: data.map((p) => p.y),
+          z: data.map((p) => p.z),
+          text: data.map((p) => p.preview || category),
+          hovertemplate: "%{text}<br>(%{x:.2f}, %{y:.2f}, %{z:.2f})<extra>%{fullData.name}</extra>",
+          marker: {
+            size: 4,
+            color,
+            opacity: 0.9,
+            line: { color: "#0f1419", width: 0.5 },
+          },
+        };
+      });
+
+      const layout = {
+        autosize: true,
+        margin: { l: 0, r: 0, t: 8, b: 0 },
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        showlegend: true,
+        legend: {
+          orientation: "h",
+          y: -0.05,
+          font: { color: "#8b9aab", size: 10 },
+        },
+        scene: {
+          bgcolor: "rgba(0,0,0,0)",
+          xaxis: {
+            title: "PC1",
+            color: "#8b9aab",
+            gridcolor: "rgba(42, 53, 68, 0.8)",
+            zerolinecolor: "rgba(42, 53, 68, 0.8)",
+          },
+          yaxis: {
+            title: "PC2",
+            color: "#8b9aab",
+            gridcolor: "rgba(42, 53, 68, 0.8)",
+            zerolinecolor: "rgba(42, 53, 68, 0.8)",
+          },
+          zaxis: {
+            title: "PC3",
+            color: "#8b9aab",
+            gridcolor: "rgba(42, 53, 68, 0.8)",
+            zerolinecolor: "rgba(42, 53, 68, 0.8)",
+          },
+        },
+      };
+
+      Plotly.react(vectorChart3dEl, traces, layout, {
+        responsive: true,
+        displayModeBar: false,
+      });
+    }
+
+    function renderVectors(payload) {
+      lastVectorPayload = payload;
+      const points = payload.points || [];
+      const groups = groupPointsByCategory(points);
+
+      syncVectorChartVisibility();
 
       vectorEmptyEl.hidden = points.length > 0;
       if (!points.length) {
         vectorMetaEl.textContent = "No vectors in the store yet";
+        if (vectorMode3d) {
+          Plotly.purge(vectorChart3dEl);
+        } else if (vectorChart) {
+          vectorChart.data.datasets = [];
+          vectorChart.update();
+        }
         return;
       }
+
+      if (vectorMode3d) {
+        renderVectors3d(points, groups);
+      } else {
+        renderVectors2d(points, groups);
+      }
+
       const categories = groups.size;
+      const mode = vectorMode3d ? "3D" : "2D";
       vectorMetaEl.textContent =
-        `${payload.count} points · ${categories} categor${categories === 1 ? "y" : "ies"} · ${payload.dimensions}D → 2D (PCA)`;
+        `${payload.count} points · ${categories} categor${categories === 1 ? "y" : "ies"} · ${payload.dimensions}D → ${mode} (PCA)`;
+    }
+
+    function toggleVectorDimension() {
+      vectorMode3d = !vectorMode3d;
+      if (lastVectorPayload) {
+        renderVectors(lastVectorPayload);
+      } else {
+        syncVectorChartVisibility();
+      }
+      requestAnimationFrame(() => {
+        if (vectorMode3d) {
+          Plotly.Plots.resize(vectorChart3dEl);
+        } else if (vectorChart) {
+          vectorChart.resize();
+        }
+      });
     }
 
     async function loadVectors() {
@@ -1112,6 +1239,7 @@
 
     vectorRefreshBtn.addEventListener("click", loadVectors);
     vectorRechunkBtn.addEventListener("click", rechunkDocuments);
+    vectorDimToggleBtn.addEventListener("click", toggleVectorDimension);
 
     async function parsePdf() {
       const file = docPdfInput.files?.[0];
