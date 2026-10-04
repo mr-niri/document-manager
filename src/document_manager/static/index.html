@@ -338,6 +338,32 @@
       width: 100%;
     }
 
+    .pdf-upload-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      padding: 0.65rem 0 0.15rem;
+      border-top: 1px dashed var(--border);
+      margin-top: 0.15rem;
+    }
+
+    .pdf-upload-row input[type="file"] {
+      width: 100%;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .pdf-upload-row input[type="file"]::file-selector-button {
+      margin-right: 0.6rem;
+      padding: 0.35rem 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
     @media (max-width: 1100px) {
       .vector-pane {
         width: 280px;
@@ -580,6 +606,11 @@
         <input type="text" id="doc-name" placeholder="Document name" required />
         <label for="doc-context">Context</label>
         <textarea id="doc-context" rows="3" placeholder="Document content…" required></textarea>
+        <div class="pdf-upload-row">
+          <label for="doc-pdf">Upload PDF</label>
+          <input type="file" id="doc-pdf" accept="application/pdf,.pdf" />
+          <button type="button" id="doc-parse-pdf" class="secondary">Parse PDF</button>
+        </div>
         <button type="submit" id="doc-add">Add document</button>
         <div id="doc-status" class="docs-status" hidden></div>
       </form>
@@ -608,6 +639,8 @@
     const docForm = document.getElementById("doc-form");
     const docNameInput = document.getElementById("doc-name");
     const docContextInput = document.getElementById("doc-context");
+    const docPdfInput = document.getElementById("doc-pdf");
+    const docParsePdfBtn = document.getElementById("doc-parse-pdf");
     const docAddBtn = document.getElementById("doc-add");
     const docStatusEl = document.getElementById("doc-status");
 
@@ -1080,6 +1113,42 @@
     vectorRefreshBtn.addEventListener("click", loadVectors);
     vectorRechunkBtn.addEventListener("click", rechunkDocuments);
 
+    async function parsePdf() {
+      const file = docPdfInput.files?.[0];
+      if (!file) {
+        setDocStatus("Choose a PDF file first", true);
+        return;
+      }
+
+      docParsePdfBtn.disabled = true;
+      docAddBtn.disabled = true;
+      setDocStatus("Parsing PDF…");
+
+      try {
+        const body = new FormData();
+        body.append("file", file);
+        const res = await fetch("/api/documents/parse-pdf", {
+          method: "POST",
+          body,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setDocStatus(data.detail || "PDF parse failed", true);
+          return;
+        }
+        if (data.name) docNameInput.value = data.name;
+        docContextInput.value = data.context || "";
+        setDocStatus("PDF parsed — review and submit");
+      } catch (err) {
+        setDocStatus(String(err), true);
+      } finally {
+        docParsePdfBtn.disabled = false;
+        docAddBtn.disabled = false;
+      }
+    }
+
+    docParsePdfBtn.addEventListener("click", parsePdf);
+
     docForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = docNameInput.value.trim();
@@ -1087,6 +1156,7 @@
       if (!name || !context) return;
 
       docAddBtn.disabled = true;
+      docParsePdfBtn.disabled = true;
       setDocStatus("");
 
       try {
@@ -1106,6 +1176,7 @@
         setDocStatus(String(err), true);
       } finally {
         docAddBtn.disabled = false;
+        docParsePdfBtn.disabled = false;
       }
     });
 

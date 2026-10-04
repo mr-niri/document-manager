@@ -13,6 +13,11 @@ class DocumentCreate(BaseModel):
     context: str
 
 
+class PdfParseResult(BaseModel):
+    name: str
+    context: str
+
+
 class ChatRequest(BaseModel):
     prompt: str
     session_id: str

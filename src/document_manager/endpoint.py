@@ -1,15 +1,17 @@
-from fastapi import APIRouter, Depends, Request,BackgroundTasks
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, BackgroundTasks
 from http import HTTPStatus
-from pydantic import BaseModel
+from pathlib import Path
 from starlette.responses import Response
 from document_manager.LLM.open_router import OpenRouter
-from document_manager.models import Document, DocumentCreate, ChatRequest, Session,ChatMessage
+from document_manager.models import Document, DocumentCreate, PdfParseResult, ChatRequest, Session, ChatMessage
 from document_manager import repository
 from document_manager.rag.ingest import process_document
 from document_manager.rag.vectors import get_vector_points
 from document_manager.helper.enqueue_message import enqueue_message
 import json
 import sqlite3
+import tempfile
+import pymupdf4llm
 
 router = APIRouter()
 
@@ -78,6 +80,37 @@ def add_document(
     db: sqlite3.Connection = Depends(get_db),
 ) -> Document:
     return repository.add_document(db, body)
+
+
+@router.post("/documents/parse-pdf")
+async def parse_pdf(file: UploadFile = File(...)) -> PdfParseResult:
+    filename = file.filename or "document.pdf"
+    if not filename.lower().endswith(".pdf"):
+        raise HTTPException(
+            status_code=HTTPStatus.BAD_REQUEST,
+            detail="Only PDF files are supported",
+        )
+
+    name = Path(filename).stem or "Untitled document"
+    content = await file.read()
+    if not content:
+        raise HTTPException(
+            status_code=HTTPStatus.BAD_REQUEST,
+            detail="Uploaded file is empty",
+        )
+
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=True) as tmp:
+            tmp.write(content)
+            tmp.flush()
+            markdown_text = pymupdf4llm.to_markdown(tmp.name)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            detail=f"Failed to parse PDF: {exc}",
+        ) from exc
+
+    return PdfParseResult(name=name, context=markdown_text or "")
 
 @router.get("/documents/{document_id}")
 def get_document(

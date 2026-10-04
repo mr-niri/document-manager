@@ -14,7 +14,9 @@ dependencies = [
     "langchain-openai>=1.6.7",
     "langchain-text-splitters>=1.1.2",
     "openai>=3.22.1",
+    "pymupdf4llm>=1.28.2",
     "python-dotenv>=1.2.3",
+    "python-multipart>=0.0.32",
     "starlette",
     "uvicorn[standard]>=0.54.0",
 ]
