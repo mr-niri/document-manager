@@ -36,6 +36,9 @@ def _project_to_2d(vectors: list[list[float]]) -> list[list[float]]:
     return coords.tolist()
 
 
+_BATCH_SIZE = 500
+
+
 def get_vector_points() -> dict:
     if not os.path.exists(DB_NAME):
         return {"points": [], "count": 0, "dimensions": 0}
@@ -45,13 +48,32 @@ def get_vector_points() -> dict:
     if collection.count() == 0:
         return {"points": [], "count": 0, "dimensions": 0}
 
-    data = collection.get(include=["embeddings", "documents", "metadatas"])
-    raw_embeddings = data.get("embeddings")
-    documents = data.get("documents") or []
-    metadatas = data.get("metadatas") or []
-    ids = data.get("ids") or []
+    # Page the fetch — unbounded collection.get() exceeds SQLite's SQL variable limit.
+    raw_embeddings: list = []
+    documents: list = []
+    metadatas: list = []
+    ids: list = []
+    offset = 0
+    while True:
+        batch = collection.get(
+            include=["embeddings", "documents", "metadatas"],
+            limit=_BATCH_SIZE,
+            offset=offset,
+        )
+        batch_ids = batch.get("ids") or []
+        if not batch_ids:
+            break
+        batch_embeddings = batch.get("embeddings")
+        if batch_embeddings is not None and len(batch_embeddings) > 0:
+            raw_embeddings.extend(batch_embeddings)
+        documents.extend(batch.get("documents") or [])
+        metadatas.extend(batch.get("metadatas") or [])
+        ids.extend(batch_ids)
+        if len(batch_ids) < _BATCH_SIZE:
+            break
+        offset += _BATCH_SIZE
 
-    if raw_embeddings is None or len(raw_embeddings) == 0:
+    if not raw_embeddings:
         return {"points": [], "count": 0, "dimensions": 0}
 
     vectors = [list(map(float, row)) for row in raw_embeddings]
