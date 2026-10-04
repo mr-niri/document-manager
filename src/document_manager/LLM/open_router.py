@@ -1,5 +1,8 @@
 from openai import OpenAI
+from document_manager.rag.retriever import fetch_context
+from document_manager.helper.chunk_for_context import chunk_for_context
 
+LINE_SEPARATOR="--------------------------------------------------"
 class OpenRouter():
     def __init__(
         self,
@@ -37,6 +40,8 @@ class OpenRouter():
         return response.choices[0].message.content
 
     def chat(self, prompt, history, is_stream=False):
+        formatted_context=chunk_for_context(fetch_context(prompt))
+
         messages = []
         if self.system_prompt:
             messages.append({"role": "system", "content": self.system_prompt})
@@ -44,10 +49,23 @@ class OpenRouter():
         user_content = prompt
         if history:
             user_content = f"{history}\n\n{prompt}"
-        messages.append({"role": "user", "content": user_content})
+        messages.append({"role": "user", "content": f"[RETRIEVED CONTEXT FROM CHROMADB] \n{formatted_context}\n\n {LINE_SEPARATOR}\n\n [CURRENT USER QUESTION] \n {prompt} "})
 
         if is_stream:
             return self.__stream_chat(messages)
 
         return self.__not_stream_chat(messages)
 
+"""
+[
+    
+    # ۲. هیستوری پیام‌های قبلی (Chat History)
+    {
+        "role": "user",
+        "content": "سیستم‌های RAG چطور کار می‌کنند؟",
+    },
+    {
+        "role": "assistant",
+        "content": "سیستم‌های RAG با ترکیب بازیابی اطلاعات...",
+    },
+"""
