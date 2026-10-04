@@ -5,8 +5,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 load_dotenv(override=True)
 
+DB_NAME = str(Path(__file__).parent.parent /os.getenv("VECTOR_DB_NAME"))
 
-DB_NAME = str(Path(__file__).parent.parent / os.getenv("VECTOR_DB_NAME"))
 embeddings = OpenAIEmbeddings(
     model=os.getenv("DEFAULT_EMBEDDING_MODEL"),
     api_key=os.getenv("OPENROUTER_API_KEY"),
