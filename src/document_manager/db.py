@@ -22,8 +22,7 @@ def init_db(conn: sqlite3.Connection) -> None:
         """
     )
 
-    conn.execute
-    (
+    conn.execute(
         """
         CREATE TABLE IF NOT EXISTS chat_sessions(
             id TEXT PRIMARY KEY,
