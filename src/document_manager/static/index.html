@@ -697,7 +697,37 @@
       loadSessions();
     }
 
-    function enterSession(session) {
+    function uiRole(role) {
+      if (role === "user") return "user";
+      if (role === "assistant" || role === "system") return "bot";
+      return "bot";
+    }
+
+    async function loadSessionMessages(sessionId) {
+      messagesEl.innerHTML = "";
+      const loading = addMessage("Loading messages…", "bot typing");
+      try {
+        const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/chats`);
+        const data = await res.json().catch(() => []);
+        loading.remove();
+        if (!res.ok) {
+          addMessage(data.detail || "Failed to load messages", "error");
+          return;
+        }
+        if (!Array.isArray(data) || !data.length) {
+          addMessage("No messages yet. Say hello!", "bot");
+          return;
+        }
+        for (const msg of data) {
+          addMessage(msg.content, uiRole(msg.role));
+        }
+      } catch (err) {
+        loading.remove();
+        addMessage(String(err), "error");
+      }
+    }
+
+    async function enterSession(session) {
       currentSession = session;
       messagesEl.innerHTML = "";
       headerSessionLine.replaceChildren();
@@ -708,6 +738,7 @@
       sessionsPane.hidden = true;
       chatPane.hidden = false;
       changeSessionBtn.hidden = false;
+      await loadSessionMessages(session.id);
       promptInput.focus();
     }
 

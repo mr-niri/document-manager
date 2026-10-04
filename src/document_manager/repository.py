@@ -72,7 +72,10 @@ def add_message(conn: sqlite3.Connection, chat_message: ChatMessageCreate) -> Ch
     conn.commit()
     return _chat_message
 
-def get_messages(conn:sqlite3.Connection,session_id:str):
-    rows=conn.execute("SELECT * FROM chat_messages WHERE session_id=?",(session_id,),).fetchall()
+def get_messages(conn: sqlite3.Connection, session_id: str) -> list[ChatMessage]:
+    rows = conn.execute(
+        "SELECT * FROM chat_messages WHERE session_id = ? ORDER BY created_at ASC",
+        (session_id,),
+    ).fetchall()
     return [ChatMessage(**dict(row)) for row in rows]
 

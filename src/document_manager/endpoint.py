@@ -35,6 +35,10 @@ def get_sessions(db:sqlite3.Connection=Depends(get_db))->list[Session]:
 def delete_sessions(session_id:str,db:sqlite3.Connection=Depends(get_db))-> Session:
     return repository.delete_sessions(db,session_id)
 
+@router.get("/sessions/{session_id}/chats")
+def get_chat(session_id:str, conn:sqlite3.Connection=Depends(get_db))->list[ChatMessage]:
+    return repository.get_messages(conn,session_id)
+    
 @router.post("/chat")
 def chat(
     request: ChatRequest,
