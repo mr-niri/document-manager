@@ -587,7 +587,6 @@
   </div>
 
   <script>
-    let history = null;
     let currentSession = null;
     let vectorChart = null;
 
@@ -690,7 +689,6 @@
 
     function showSessionsView() {
       currentSession = null;
-      history = null;
       messagesEl.innerHTML = "";
       sessionsPane.hidden = false;
       chatPane.hidden = true;
@@ -701,7 +699,6 @@
 
     function enterSession(session) {
       currentSession = session;
-      history = null;
       messagesEl.innerHTML = "";
       headerSessionLine.replaceChildren();
       headerSessionLine.append("Session: ");
@@ -1095,7 +1092,7 @@
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt, history, session_id: currentSession?.id }),
+          body: JSON.stringify({ prompt, session_id: currentSession?.id }),
         });
 
         const data = await res.json();
@@ -1106,7 +1103,6 @@
           return;
         }
 
-        history = data.history;
         addMessage(data.message, "bot");
       } catch (err) {
         typing.remove();

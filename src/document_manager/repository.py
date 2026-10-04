@@ -1,7 +1,7 @@
 import sqlite3
 import uuid
 from datetime import datetime
-from document_manager.models import Document, DocumentCreate,Session,ChatMessage
+from document_manager.models import Document, DocumentCreate, Session, ChatMessage, ChatMessageCreate
 
 def create_session(conn:sqlite3.Connection)->Session:
     time=datetime.now().isoformat()
@@ -49,19 +49,30 @@ def delete_document(conn: sqlite3.Connection, id: str) -> Document:
     conn.commit()
     return Document(id=id, name="", context="")
 
-def add_message(conn:sqlite3.Connection,chat_message:ChatMessage):
-    _chat_message=ChatMessage(
+def add_message(conn: sqlite3.Connection, chat_message: ChatMessageCreate) -> ChatMessage:
+    _chat_message = ChatMessage(
         id=str(uuid.uuid4()),
         session_id=chat_message.session_id,
         role=chat_message.role,
         content=chat_message.content,
         metadata=chat_message.metadata,
-        created_at=datetime.now().isoformat()
-        )
+        created_at=datetime.now().isoformat(),
+    )
     conn.execute(
         "INSERT INTO chat_messages (id, session_id, role, content, metadata, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-        (_chat_message.id,_chat_message.session_id,_chat_message.role,_chat_message.content,_chat_message.metadata,_chat_message.created_at)
+        (
+            _chat_message.id,
+            _chat_message.session_id,
+            _chat_message.role,
+            _chat_message.content,
+            _chat_message.metadata,
+            _chat_message.created_at,
+        ),
     )
-
     conn.commit()
     return _chat_message
+
+def get_messages(conn:sqlite3.Connection,session_id:str):
+    rows=conn.execute("SELECT * FROM chat_messages WHERE session_id=?",(session_id,),).fetchall()
+    return [ChatMessage(**dict(row)) for row in rows]
+

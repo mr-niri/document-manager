@@ -7,7 +7,7 @@ from document_manager.models import Document, DocumentCreate, ChatRequest, Sessi
 from document_manager import repository
 from document_manager.rag.ingest import process_document
 from document_manager.rag.vectors import get_vector_points
-
+from document_manager.helper.enqueue_message import enqueue_message
 import json
 import sqlite3
 
@@ -20,15 +20,6 @@ def get_ai(request: Request) -> OpenRouter:
 
 def get_db(request: Request) -> sqlite3.Connection:
     return request.app.state.db
-
-
-def _update_history(previous: str | None, prompt: str, reply: str) -> str:
-    parts = []
-    if previous:
-        parts.append(previous)
-    parts.append(prompt)
-    parts.append(reply)
-    return "\n\n".join(parts)
 
 @router.post('/sessions')
 def create_sessions(
@@ -51,34 +42,14 @@ def chat(
     ai: OpenRouter = Depends(get_ai),
     db: sqlite3.Connection = Depends(get_db),
 ) -> Response:
-    background_task.add_task(
-        repository.add_message,
-        db,
-        ChatMessage(
-            id="",
-            session_id=request.session_id,
-            role="user",
-            content=request.prompt,
-            metadata="{}",
-            created_at="",
-        ),
-    )
-    reply = ai.chat(prompt=request.prompt, history=request.history)
-    background_task.add_task(
-        repository.add_message,
-        db,
-        ChatMessage(
-            id="",
-            session_id=request.session_id,
-            role="assistant",
-            content=reply,
-            metadata="{}",
-            created_at="",
-        ),
-    )
-    history = _update_history(request.history, request.prompt, reply)
+    history=repository.get_messages(db,session_id=request.session_id)
+    print(history)
+    reply = ai.chat(prompt=request.prompt, history=history)
+    enqueue_message(background_task, db, request.session_id, "user", request.prompt)
+    enqueue_message(background_task, db, request.session_id, "assistant", reply)
+
     return Response(
-        content=json.dumps({"message": reply, "history": history}),
+        content=json.dumps({"message": reply}),
         status_code=HTTPStatus.OK,
         media_type="application/json",
     )
