@@ -1,7 +1,7 @@
 import sqlite3
 import uuid
 from datetime import datetime
-from document_manager.models import Document, DocumentCreate,Session
+from document_manager.models import Document, DocumentCreate,Session,ChatMessage
 
 def create_session(conn:sqlite3.Connection)->Session:
     time=datetime.now().isoformat()
@@ -48,3 +48,20 @@ def delete_document(conn: sqlite3.Connection, id: str) -> Document:
     conn.execute("DELETE FROM documents WHERE id = ?", (id,))
     conn.commit()
     return Document(id=id, name="", context="")
+
+def add_message(conn:sqlite3.Connection,chat_message:ChatMessage):
+    _chat_message=ChatMessage(
+        id=str(uuid.uuid4()),
+        session_id=chat_message.session_id,
+        role=chat_message.role,
+        content=chat_message.content,
+        metadata=chat_message.metadata,
+        created_at=datetime.now().isoformat()
+        )
+    conn.execute(
+        "INSERT INTO chat_messages (id, sessions_id, role, content, metadata, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (_chat_message.id,_chat_message.session_id,_chat_message.role,_chat_message.content,_chat_message.metadata,_chat_message.created_at)
+    )
+
+    conn.commit()
+    return _chat_message

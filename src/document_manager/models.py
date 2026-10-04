@@ -16,6 +16,7 @@ class DocumentCreate(BaseModel):
 class ChatRequest(BaseModel):
     prompt: str
     history: str | None = None
+    session_id:str
 
 
 class Session(BaseModel):
@@ -24,7 +25,7 @@ class Session(BaseModel):
     created_at:str
     updated_at:str
 
-class ChatMessages(BaseModel):
+class ChatMessage(BaseModel):
     id:str
     session_id:str
     role:Literal["system", "user", "assistant"]

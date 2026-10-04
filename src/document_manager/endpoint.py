@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request,BackgroundTasks
 from http import HTTPStatus
 from pydantic import BaseModel
 from starlette.responses import Response
 from document_manager.LLM.open_router import OpenRouter
-from document_manager.models import Document, DocumentCreate, ChatRequest, Session,ChatMessages
+from document_manager.models import Document, DocumentCreate, ChatRequest, Session,ChatMessage
 from document_manager import repository
 from document_manager.rag.ingest import process_document
 from document_manager.rag.vectors import get_vector_points
@@ -47,8 +47,17 @@ def delete_sessions(session_id:str,db:sqlite3.Connection=Depends(get_db))-> Sess
 @router.post("/chat")
 def chat(
     request: ChatRequest,
+    background_task: BackgroundTasks,
     ai: OpenRouter = Depends(get_ai),
 ) -> Response:
+    background_task.add_task(
+        repository.add_message,
+        session_id=request.session_id,
+        role="user",
+        content=request.prompt,
+        metadata={}
+    )
+
     reply = ai.chat(prompt=request.prompt, history=request.history)
     history = _update_history(request.history, request.prompt, reply)
     return Response(
