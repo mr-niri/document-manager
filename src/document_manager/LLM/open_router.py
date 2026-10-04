@@ -32,6 +32,7 @@ class OpenRouter():
         return response
 
     def __not_stream_chat(self, messages):
+        print(messages)
         response = self.openai.chat.completions.create(
             model=self.model,
             messages=messages,
@@ -41,8 +42,6 @@ class OpenRouter():
 
     def chat(self, prompt, history:ChatMessage, is_stream=False):
         formatted_context=chunk_for_context(fetch_context(prompt))
-        print(formatted_context)
-
         messages = []
         if self.system_prompt:
             messages.append({"role": "system", "content": self.system_prompt})
