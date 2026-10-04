@@ -3,7 +3,7 @@ from http import HTTPStatus
 from pydantic import BaseModel
 from starlette.responses import Response
 from document_manager.LLM.open_router import OpenRouter
-from document_manager.models import Document, DocumentCreate, ChatRequest
+from document_manager.models import Document, DocumentCreate, ChatRequest, Session,ChatMessages
 from document_manager import repository
 from document_manager.rag.ingest import process_document
 from document_manager.rag.vectors import get_vector_points
@@ -30,6 +30,15 @@ def _update_history(previous: str | None, prompt: str, reply: str) -> str:
     parts.append(reply)
     return "\n\n".join(parts)
 
+@router.post('/sessions')
+def create_sessions(
+    db:sqlite3.Connection=Depends(get_db)
+    ) -> Response:
+    return repository.create_session(db)
+
+@router.get('/sessions')
+def get_sessions(db:sqlite3.Connection=Depends(get_db))->list[Session]:
+    return repository.get_sessions(db)
 
 @router.post("/chat")
 def chat(
@@ -43,7 +52,6 @@ def chat(
         status_code=HTTPStatus.OK,
         media_type="application/json",
     )
-
 
 @router.get("/chat")
 def chat_info():
