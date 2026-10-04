@@ -16,8 +16,7 @@ class DocumentCreate(BaseModel):
 class ChatRequest(BaseModel):
     prompt: str
     history: str | None = None
-    session_id:str
-
+    session_id: str
 
 class Session(BaseModel):
     id:str

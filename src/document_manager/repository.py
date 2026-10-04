@@ -59,7 +59,7 @@ def add_message(conn:sqlite3.Connection,chat_message:ChatMessage):
         created_at=datetime.now().isoformat()
         )
     conn.execute(
-        "INSERT INTO chat_messages (id, sessions_id, role, content, metadata, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT INTO chat_messages (id, session_id, role, content, metadata, created_at) VALUES (?, ?, ?, ?, ?, ?)",
         (_chat_message.id,_chat_message.session_id,_chat_message.role,_chat_message.content,_chat_message.metadata,_chat_message.created_at)
     )
 

@@ -49,16 +49,33 @@ def chat(
     request: ChatRequest,
     background_task: BackgroundTasks,
     ai: OpenRouter = Depends(get_ai),
+    db: sqlite3.Connection = Depends(get_db),
 ) -> Response:
     background_task.add_task(
         repository.add_message,
-        session_id=request.session_id,
-        role="user",
-        content=request.prompt,
-        metadata={}
+        db,
+        ChatMessage(
+            id="",
+            session_id=request.session_id,
+            role="user",
+            content=request.prompt,
+            metadata="{}",
+            created_at="",
+        ),
     )
-
     reply = ai.chat(prompt=request.prompt, history=request.history)
+    background_task.add_task(
+        repository.add_message,
+        db,
+        ChatMessage(
+            id="",
+            session_id=request.session_id,
+            role="assistant",
+            content=reply,
+            metadata="{}",
+            created_at="",
+        ),
+    )
     history = _update_history(request.history, request.prompt, reply)
     return Response(
         content=json.dumps({"message": reply, "history": history}),
